@@ -12,6 +12,14 @@ import java.util.Arrays;
 public class Vector {
     public final double[] elements;
 
+    private Vector(double[] elements, boolean noCopy) {
+        this.elements = elements;
+    }
+
+    static Vector wrap(double[] elements) {
+        return new Vector(elements, true);
+    }
+
     /**
      * Constructs a vector from an existing array.
      *
@@ -45,7 +53,12 @@ public class Vector {
     }
 
     public double magnitudeSquared() {
-        return this.dot(this);
+        double sum = 0.0;
+        double[] e = this.elements;
+        for (int i = 0; i < e.length; i++) {
+            sum += e[i] * e[i];
+        }
+        return sum;
     }
 
     public Vector normalized() {
@@ -58,8 +71,12 @@ public class Vector {
      * Multiplies this vector by a scalar.
      */
     public Vector times(double scalar) {
-        double[] result = Arrays.stream(elements).map(e -> e * scalar).toArray();
-        return new Vector(result);
+        double[] e = this.elements;
+        double[] result = new double[e.length];
+        for (int i = 0; i < e.length; i++) {
+            result[i] = e[i] * scalar;
+        }
+        return wrap(result);
     }
 
     /**
@@ -67,62 +84,71 @@ public class Vector {
      */
     public Vector div(double scalar) {
         if (scalar == 0) throw new ArithmeticException("Cannot divide Vector by 0");
-        double[] result = Arrays.stream(elements).map(e -> e / scalar).toArray();
-        return new Vector(result);
+        double inv = 1.0 / scalar;
+        double[] e = this.elements;
+        double[] result = new double[e.length];
+        for (int i = 0; i < e.length; i++) {
+            result[i] = e[i] * inv;
+        }
+        return wrap(result);
     }
 
     /**
      * Adds another vector to this one.
      */
     public Vector plus(Vector other) {
-        if (this.size() != other.size()) {
+        if (this.elements.length != other.elements.length) {
             throw new IllegalArgumentException("Vector sizes must match.");
         }
-        double[] result = new double[size()];
-        for (int i = 0; i < size(); i++) {
+        int n = elements.length;
+        double[] result = new double[n];
+        for (int i = 0; i < n; i++) {
             result[i] = this.elements[i] + other.elements[i];
         }
-        return new Vector(result);
+        return wrap(result);
     }
 
     /**
      * Adds another vector to this one.
      */
     public Vector minus(Vector other) {
-        if (this.size() != other.size()) {
+        if (this.elements.length != other.elements.length) {
             throw new IllegalArgumentException("Vector sizes must match.");
         }
-        double[] result = new double[size()];
-        for (int i = 0; i < size(); i++) {
+        int n = elements.length;
+        double[] result = new double[n];
+        for (int i = 0; i < n; i++) {
             result[i] = this.elements[i] - other.elements[i];
         }
-        return new Vector(result);
+        return wrap(result);
     }
 
     /**
      * Computes the dot product of two vectors.
      */
     public double dot(Vector other) {
-        if (this.size() != other.size()) {
+        if (this.elements.length != other.elements.length) {
             throw new IllegalArgumentException("Vector sizes must match.");
         }
-        double sum = 0;
-        for (int i = 0; i < size(); i++) {
-            sum += this.elements[i] * other.elements[i];
+        double sum = 0.0;
+        double[] a = this.elements;
+        double[] b = other.elements;
+        for (int i = 0; i < a.length; i++) {
+            sum += a[i] * b[i];
         }
         return sum;
     }
 
     public Vector hadamard(Vector other) {
-        if (this.size() != other.size()) {
+        if (this.elements.length != other.elements.length) {
             throw new IllegalArgumentException("Vector sizes must match.");
         }
-
-        double[] elements = new double[size()];
-        for (int i = 0; i < size(); i++) {
-            elements[i] = this.elements[i] * other.elements[i];
+        int n = elements.length;
+        double[] result = new double[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = this.elements[i] * other.elements[i];
         }
-        return new Vector(elements);
+        return wrap(result);
     }
 
     /**
@@ -134,19 +160,23 @@ public class Vector {
      * @throws IllegalArgumentException if the matrix columns do not match vector size.
      */
     public Vector transform(Matrix m) {
-        if (m.cols != this.size()) {
+        if (m.cols != this.elements.length) {
             throw new IllegalArgumentException("Matrix columns must match vector size for transformation.");
         }
 
         double[] result = new double[m.rows];
+        double[] md = m.data;
+        double[] e = this.elements;
+        int cols = m.cols;
         for (int i = 0; i < m.rows; i++) {
-            double sum = 0;
-            for (int j = 0; j < m.cols; j++) {
-                sum += m.get(i, j) * this.get(j);
+            int rowOff = i * cols;
+            double sum = 0.0;
+            for (int j = 0; j < cols; j++) {
+                sum += md[rowOff + j] * e[j];
             }
             result[i] = sum;
         }
-        return new Vector(result);
+        return wrap(result);
     }
 
     public Vector2D toVector2D() {
@@ -155,11 +185,12 @@ public class Vector {
     }
 
     public Vector abs() {
-        double[] elements = new double[size()];
-        for (int i = 0; i < size(); i++) {
-            elements[i] = Math.abs(get(i));
+        int n = elements.length;
+        double[] result = new double[n];
+        for (int i = 0; i < n; i++) {
+            result[i] = Math.abs(elements[i]);
         }
-        return new Vector(elements);
+        return wrap(result);
     }
 
     /**
@@ -172,20 +203,35 @@ public class Vector {
      */
     public static Vector e(int i, int dim) {
         double[] data = new double[dim];
-        data[i] = 1;
-        return new Vector(data);
+        data[i] = 1.0;
+        return wrap(data);
     }
 
     public static Vector zero(int dim) {
-        return new Vector(new double[dim]);
+        return wrap(new double[dim]);
     }
 
     public Vector projectOnto(Vector other) {
-        return other.times(dot(other) / other.dot(other));
+        return other.times(dot(other) / other.magnitudeSquared());
     }
 
     public double quadraticForm(Matrix m) {
-        return dot(transform(m));
+        if (m.cols != this.elements.length || m.rows != this.elements.length) {
+            throw new IllegalArgumentException("Matrix dimensions must match vector size.");
+        }
+        double total = 0.0;
+        double[] md = m.data;
+        double[] e = this.elements;
+        int n = e.length;
+        for (int i = 0; i < n; i++) {
+            int rowOff = i * n;
+            double sum = 0.0;
+            for (int j = 0; j < n; j++) {
+                sum += md[rowOff + j] * e[j];
+            }
+            total += e[i] * sum;
+        }
+        return total;
     }
 
     public double angleTo(Vector other) {
@@ -198,15 +244,21 @@ public class Vector {
     }
 
     public double distance(Vector other) {
-        return minus(other).magnitude();
+        if (this.elements.length != other.elements.length) {
+            throw new IllegalArgumentException("Vector sizes must match.");
+        }
+        double sum = 0.0;
+        double[] a = this.elements;
+        double[] b = other.elements;
+        for (int i = 0; i < a.length; i++) {
+            double d = a[i] - b[i];
+            sum += d * d;
+        }
+        return Math.sqrt(sum);
     }
 
     public Matrix toMatrix() {
-        double[][] data = new double[size()][1];
-        for (int i = 0; i < size(); i++) {
-            data[i][0] = elements[i];
-        }
-        return new Matrix(data);
+        return Matrix.wrap(elements.clone(), elements.length, 1);
     }
 
     public double[] elements() {
@@ -218,47 +270,59 @@ public class Vector {
     }
 
     public Matrix outer(Vector other) {
-        double[][] result = new double[size()][other.size()];
-
-        for (int i = 0; i < result.length; i++) {
-            for (int j = 0; j < result[0].length; j++) {
-                result[i][j] = elements[i] * other.elements[j];
+        int m = elements.length;
+        int n = other.elements.length;
+        double[] result = new double[m * n];
+        for (int i = 0; i < m; i++) {
+            double ai = elements[i];
+            int rowOff = i * n;
+            for (int j = 0; j < n; j++) {
+                result[rowOff + j] = ai * other.elements[j];
             }
         }
-
-        return new Matrix(result);
+        return Matrix.wrap(result, m, n);
     }
 
     public Vector cross(Vector other) {
-        if (size() != 3 || other.size() != 3)
+        if (elements.length != 3 || other.elements.length != 3)
             throw new UnsupportedOperationException("Cross product only implemented in 3D");
-        return new Vector(
-                elements[1] * other.elements[2] - elements[2] * other.elements[1],
-                elements[2] * other.elements[0] - elements[0] * other.elements[2],
-                elements[0] * other.elements[1] - elements[1] * other.elements[0]);
+        return wrap(new double[] {
+            elements[1] * other.elements[2] - elements[2] * other.elements[1],
+            elements[2] * other.elements[0] - elements[0] * other.elements[2],
+            elements[0] * other.elements[1] - elements[1] * other.elements[0]
+        });
     }
 
     public static Vector[] gramSchmidt(Vector... vectors) {
         int k = vectors.length;
         Vector[] result = new Vector[k];
+        if (k == 0) return result;
+        int dim = vectors[0].elements.length;
+        double[][] basis = new double[k][];
 
         for (int i = 0; i < k; i++) {
-            result[i] = new Vector(vectors[i].elements);
+            basis[i] = vectors[i].elements.clone();
         }
 
         for (int i = 0; i < k; i++) {
-            double norm = result[i].magnitude();
+            double[] bi = basis[i];
+            double normSq = 0.0;
+            for (int d = 0; d < dim; d++) normSq += bi[d] * bi[d];
+            double norm = Math.sqrt(normSq);
             if (norm < 1e-10) {
                 throw new ArithmeticException(
                         "Vectors are linearly dependent (zero vector encountered during Gram-Schmidt).");
             }
-
-            result[i] = result[i].normalized();
+            double invNorm = 1.0 / norm;
+            for (int d = 0; d < dim; d++) bi[d] *= invNorm;
 
             for (int j = i + 1; j < k; j++) {
-                double comp = result[i].dot(result[j]);
-                result[j] = result[j].minus(result[i].times(comp));
+                double[] bj = basis[j];
+                double comp = 0.0;
+                for (int d = 0; d < dim; d++) comp += bi[d] * bj[d];
+                for (int d = 0; d < dim; d++) bj[d] -= bi[d] * comp;
             }
+            result[i] = wrap(bi);
         }
 
         return result;

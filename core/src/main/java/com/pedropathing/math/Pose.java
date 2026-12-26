@@ -75,15 +75,22 @@ public class Pose {
     }
 
     public Pose exp(Twist twist, double time) {
-        if (Math.abs(twist.omega) < 1e-9) return exp(twist.toVelocity(heading), time);
+        if (Math.abs(twist.omega) < 1e-9) {
+            double cosH = Math.cos(heading);
+            double sinH = Math.sin(heading);
+            double vx = twist.vx * cosH - twist.vy * sinH;
+            double vy = twist.vx * sinH + twist.vy * cosH;
+            return new Pose(x + vx * time, y + vy * time, heading + twist.omega * time);
+        }
         double theta = twist.omega * time;
-        double sin = Math.sin(theta);
-        double cos = Math.cos(theta);
-        Vector2D localDeltas = Vector2D.cartesian(
-                (sin * twist.vx - (1 - cos) * twist.vy) / twist.omega,
-                ((1 - cos) * twist.vx + sin * twist.vy) / twist.omega);
-        Vector2D globalDeltas = localDeltas.rotate(heading);
-        return new Pose(x + globalDeltas.x(), y + globalDeltas.y(), heading + theta);
+        double sinT = Math.sin(theta);
+        double cosT = Math.cos(theta);
+        double invOmega = 1.0 / twist.omega;
+        double lx = (sinT * twist.vx - (1.0 - cosT) * twist.vy) * invOmega;
+        double ly = ((1.0 - cosT) * twist.vx + sinT * twist.vy) * invOmega;
+        double cosH = Math.cos(heading);
+        double sinH = Math.sin(heading);
+        return new Pose(x + lx * cosH - ly * sinH, y + lx * sinH + ly * cosH, heading + theta);
     }
 
     public Pose exp(Twist twist) {
@@ -91,8 +98,12 @@ public class Pose {
     }
 
     public Pose compose(Pose other) {
-        Vector2D translationDeltas = other.toVector2D().rotate(heading);
-        return new Pose(x + translationDeltas.x(), y + translationDeltas.y(), heading + other.heading);
+        double cosH = Math.cos(heading);
+        double sinH = Math.sin(heading);
+        return new Pose(
+                x + other.x * cosH - other.y * sinH,
+                y + other.x * sinH + other.y * cosH,
+                heading + other.heading);
     }
 
     public Pose plus(Pose other) {
@@ -112,12 +123,15 @@ public class Pose {
     }
 
     public double distance(Pose other) {
-        return Math.hypot(x - other.x, y - other.y);
+        double dx = x - other.x;
+        double dy = y - other.y;
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     public Pose invert() {
-        Vector2D invTrans = Vector2D.cartesian(-x, -y).rotate(-heading);
-        return new Pose(invTrans.x(), invTrans.y(), -heading);
+        double cosH = Math.cos(heading);
+        double sinH = Math.sin(heading);
+        return new Pose(-(x * cosH + y * sinH), x * sinH - y * cosH, -heading);
     }
 
     public Twist log() {

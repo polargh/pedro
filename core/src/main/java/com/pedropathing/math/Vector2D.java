@@ -49,7 +49,7 @@ public class Vector2D {
     }
 
     public double magnitude() {
-        return Math.hypot(x, y);
+        return Math.sqrt(x * x + y * y);
     }
 
     public double magnitudeSquared() {
@@ -79,7 +79,9 @@ public class Vector2D {
     }
 
     public Vector2D rotate(double angle) {
-        return new Vector2D(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle));
+        double cos = Math.cos(angle);
+        double sin = Math.sin(angle);
+        return new Vector2D(x * cos - y * sin, x * sin + y * cos);
     }
 
     public double dot(Vector2D other) {
@@ -104,7 +106,17 @@ public class Vector2D {
     }
 
     public Vector2D transform(Matrix m) {
-        return this.toVector().transform(m).toVector2D();
+        if (m.cols != 2) {
+            throw new IllegalArgumentException("Matrix columns must match vector size for transformation.");
+        }
+
+        if (m.rows != 2) {
+            throw new IllegalArgumentException("Vector must have exactly 2 elements.");
+        }
+
+        double[] d = m.data;
+
+        return new Vector2D(d[0] * x + d[1] * y, d[2] * x + d[3] * y);
     }
 
     public boolean isZero() {
@@ -112,7 +124,13 @@ public class Vector2D {
     }
 
     public double quadraticForm(Matrix m) {
-        return dot(transform(m));
+        if (m.cols != 2 || m.rows != 2) {
+            throw new IllegalArgumentException("Matrix dimensions must be 2x2.");
+        }
+
+        double[] d = m.data;
+
+        return x * (d[0] * x + d[1] * y) + y * (d[2] * x + d[3] * y);
     }
 
     public double angleTo(Vector2D other) {
@@ -125,7 +143,10 @@ public class Vector2D {
     }
 
     public double distance(Vector2D other) {
-        return Math.hypot(x - other.x, y - other.y);
+        double dx = x - other.x;
+        double dy = y - other.y;
+
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     public double distanceSquared(Vector2D other) {
